@@ -23,7 +23,8 @@ export function LocaleSwitcher({ className = '' }: { className?: string }) {
       onClick={() =>
         startTransition(async () => {
           await savePreferredLocale(target);
-          router.replace(pathname, { locale: target });
+          // Keep filters, pagination, reorder context, and the current fragment.
+          router.replace(`${pathname}${window.location.search}${window.location.hash}`, { locale: target });
         })
       }
       className={`btn-ghost min-h-[40px] px-3 text-sm ${className}`}

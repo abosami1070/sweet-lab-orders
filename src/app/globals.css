@@ -14,26 +14,27 @@
   --color-ink: #231C10;
   --color-ink-muted: #6E6453;
   --color-line: #EDE5D3;
-  --color-success: #1F8A57;
-  --color-warning: #B7700F;
-  --color-danger: #C23B32;
-  --color-info: #2C67A6;
+  --color-success: #197449;
+  --color-warning: #925808;
+  --color-danger: #AF332B;
+  --color-info: #285C93;
 
   /* ألوان الحالات — مختارة لتتمايز عن الأصفر الأساسي */
-  --status-pending_approval: #B7700F;
-  --status-needs_review: #D25A12;
-  --status-awaiting_kitchen: #2C67A6;
+  --status-pending_approval: #925808;
+  --status-needs_review: #A7420A;
+  --status-awaiting_kitchen: #285C93;
   --status-acknowledged: #5146C9;
   --status-in_production: #8A3FC7;
-  --status-ready: #0F8C80;
-  --status-delivered: #1F8A57;
-  --status-rejected: #C23B32;
-  --status-cancelled: #7A7468;
+  --status-ready: #08766B;
+  --status-delivered: #197449;
+  --status-rejected: #AF332B;
+  --status-cancelled: #655F54;
 
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
+/* الوضع الداكن للشاشة فقط: الطباعة دائماً بالألوان الفاتحة */
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --color-primary: #F5C35E;
     --color-primary-hover: #F8D284;
@@ -80,6 +81,7 @@ h1, h2, h3 { font-weight: 700; line-height: 1.4; }
 @layer components {
   .card {
     @apply rounded-card border border-line bg-surface;
+    box-shadow: 0 2px 6px rgb(35 28 16 / 2%);
   }
   .btn {
     @apply inline-flex min-h-touch items-center justify-center gap-2 rounded-control px-4 font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
@@ -120,3 +122,36 @@ h1, h2, h3 { font-weight: 700; line-height: 1.4; }
 .status-badge[data-status="delivered"] { --st: var(--status-delivered); }
 .status-badge[data-status="rejected"] { --st: var(--status-rejected); }
 .status-badge[data-status="cancelled"] { --st: var(--status-cancelled); }
+
+/* ===== الطباعة: ورقة تجهيز وإيصال تسليم ===== */
+@media print {
+  @page { margin: 12mm; }
+  body { background: #fff !important; }
+  .card { box-shadow: none !important; break-inside: avoid; }
+}
+
+/* Keyboard navigation stays visible above sticky headers. */
+.skip-link {
+  position: fixed;
+  inset-block-start: 8px;
+  inset-inline-start: 12px;
+  z-index: 100;
+  padding: 10px 18px;
+  border-radius: 10px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+  transform: translateY(-160%);
+}
+.skip-link:focus { transform: none; }
+#main-content { scroll-margin-top: 110px; }
+#main-content:focus:not(:focus-visible) { outline: none; }
+.dashboard-welcome {
+  background: linear-gradient(115deg, var(--color-surface), var(--color-primary-soft));
+}
+.shortcut-card { transition: border-color .15s, background-color .15s; }
+.shortcut-card:hover { border-color: var(--color-primary); background: var(--color-surface-raised); }
+@media print {
+  .skip-link { display: none; }
+  .dashboard-welcome { background: #fff; }
+}

@@ -1,67 +1,44 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
-import { Check, Copy, KeyRound, MessageCircle } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { Check, Copy, KeyRound } from 'lucide-react';
 
-// تُعرض كلمة المرور المؤقتة مرة واحدة فقط، مع نسخ رسالة جاهزة أو إرسالها عبر واتساب
-export function PasswordReveal({ email, password, name, phone }: { email: string; password: string; name?: string; phone?: string }) {
+// الرابط حساس ومحدود العمر؛ ينسخه المشرف صراحة ولا يرسل تلقائياً إلى طرف ثالث.
+export function SetupLinkReveal({ email, setupLink, name }: { email: string; setupLink: string; name?: string }) {
   const t = useTranslations('admin.users');
-  const locale = useLocale();
-  const [copied, setCopied] = useState<'password' | 'message' | null>(null);
-  const [origin, setOrigin] = useState('');
-  useEffect(() => setOrigin(window.location.origin), []);
-
-  const message = t('shareMessage', { name: name || email, url: `${origin}/${locale}/login`, email, password });
-
-  const copy = async (text: string, which: 'password' | 'message') => {
+  const [copied, setCopied] = useState<'link' | 'message' | null>(null);
+  const message = t('shareSetupMessage', { name: name || email, url: setupLink, email });
+  const copy = async (value: string, which: 'link' | 'message') => {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(value);
       setCopied(which);
       setTimeout(() => setCopied(null), 2500);
     } catch {
-      window.prompt(t('copyManually'), text);
+      window.prompt(t('copyManually'), value);
     }
   };
-
-  const wa = `https://wa.me/${phone ?? ''}?text=${encodeURIComponent(message)}`;
-
   return (
     <div className="space-y-4 rounded-card border-2 border-primary bg-surface p-5">
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-soft">
-          <KeyRound className="h-5 w-5" aria-hidden />
-        </span>
+        <KeyRound className="mt-1 h-6 w-6 shrink-0" aria-hidden />
         <div>
-          <p className="font-bold">{t('passwordTitle')}</p>
-          <p className="text-sm text-ink-muted">{t('passwordOnce')}</p>
+          <p className="font-bold">{t('setupLinkTitle')}</p>
+          <p className="text-sm text-ink-muted">{t('setupLinkHint')}</p>
         </div>
       </div>
-
-      <dl className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <dt className="text-sm text-ink-muted">{t('email')}</dt>
-          <dd dir="ltr" className="break-all font-bold rtl:text-right">{email}</dd>
-        </div>
-        <div>
-          <dt className="text-sm text-ink-muted">{t('temporaryPassword')}</dt>
-          <dd dir="ltr" className="select-all font-mono text-xl font-bold rtl:text-right">{password}</dd>
-        </div>
-      </dl>
-
+      <p dir="ltr" className="break-all font-bold rtl:text-right">{email}</p>
+      <label className="block text-sm font-bold" htmlFor="setup-link">{t('setupLinkLabel')}</label>
+      <textarea id="setup-link" value={setupLink} readOnly rows={3} dir="ltr" className="field select-all text-sm" />
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => copy(password, 'password')} className="btn-ghost">
-          {copied === 'password' ? <Check className="h-4 w-4 text-success" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
-          {copied === 'password' ? t('copied') : t('copyPassword')}
+        <button type="button" onClick={() => copy(setupLink, 'link')} className="btn-primary">
+          {copied === 'link' ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
+          {copied === 'link' ? t('copied') : t('copySetupLink')}
         </button>
         <button type="button" onClick={() => copy(message, 'message')} className="btn-ghost">
-          {copied === 'message' ? <Check className="h-4 w-4 text-success" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
+          {copied === 'message' ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
           {copied === 'message' ? t('copied') : t('copyMessage')}
         </button>
-        <a href={wa} target="_blank" rel="noopener noreferrer" className="btn-primary">
-          <MessageCircle className="h-4 w-4" aria-hidden />
-          {phone ? t('sendWhatsapp') : t('shareWhatsapp')}
-        </a>
       </div>
     </div>
   );

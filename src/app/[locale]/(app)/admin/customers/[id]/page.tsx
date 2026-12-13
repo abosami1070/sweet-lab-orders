@@ -1,3 +1,4 @@
+import { QueryError } from '@/components/listing/list-controls';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { CheckCircle2, ChevronLeft, UserPlus, Users } from 'lucide-react';
@@ -35,7 +36,7 @@ export default async function CustomerPage({
   const tr = await getTranslations('roles');
   const supabase = await createClient();
 
-  const [{ data: customer }, { data: branches }, { data: accounts }] = await Promise.all([
+  const [{ data: customer, error: customerError }, { data: branches, error: branchesError }, { data: accounts, error: accountsError }] = await Promise.all([
     supabase.from('customers').select('id, name_ar, name_en, contact_name, phone, is_active').eq('id', id).maybeSingle<CustomerRow>(),
     supabase
       .from('customer_branches')
@@ -45,7 +46,9 @@ export default async function CustomerPage({
       .order('created_at'),
     supabase.from('profiles').select('id, full_name, role, is_active').eq('customer_id', id).order('full_name')
   ]);
+  if (customerError) return <QueryError />;
   if (!customer) notFound();
+  if (branchesError || accountsError) return <QueryError />;
 
   const name = locale === 'ar' ? customer.name_ar : customer.name_en;
   const users = (accounts ?? []) as { id: string; full_name: string; role: 'customer'; is_active: boolean }[];

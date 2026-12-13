@@ -72,6 +72,20 @@ export function FormAlert({ state, success }: { state: FormState; success?: stri
     return () => clearTimeout(timer);
   }, [state.status, state.at]);
 
+  if (state.status === 'error' && state.confirm) {
+    return (
+      <div role="alert" className="space-y-2 rounded-control border border-warning bg-surface-raised p-3 text-sm">
+        <p className="flex items-start gap-2 font-bold">
+          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
+          {t(state.confirm.key, state.confirm.values)}
+        </p>
+        <label className="flex min-h-touch cursor-pointer items-center gap-2">
+          <input type="checkbox" name="confirmed" className="h-5 w-5" />
+          <span>{t('forms.confirmProceed')}</span>
+        </label>
+      </div>
+    );
+  }
   if (state.status === 'error' && state.error) {
     return (
       <p role="alert" className="flex items-start gap-2 rounded-control border border-danger bg-surface-raised p-3 text-sm text-danger">

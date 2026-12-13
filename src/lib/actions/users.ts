@@ -1,6 +1,7 @@
 'use server';
 
-import { randomInt } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+import { recoveryLink } from '@/lib/account-recovery';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { currentAdmin, refreshAll } from './guard';
@@ -10,15 +11,9 @@ import {
 } from '@/lib/forms';
 import { APP_ROLES, type AppRole } from '@/types/app';
 
-// كلمة مرور مؤقتة سهلة القراءة والنسخ: بدون أحرف ملتبسة مثل 0/O و1/l
-const ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-function temporaryPassword() {
-  const group = () => Array.from({ length: 4 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
-  return `${group()}-${group()}-${group()}`;
-}
-
 const serviceError = (e: unknown) =>
-  e instanceof Error && e.message === 'ERR_SERVICE_KEY_MISSING' ? 'errors.ERR_SERVICE_KEY_MISSING' : 'errors.unknown';
+  e instanceof Error && e.message === 'ERR_SERVICE_KEY_MISSING' ? 'errors.ERR_SERVICE_KEY_MISSING'
+    : e instanceof Error && e.message === 'APP_URL_INVALID' ? 'auth.setup.configurationError' : 'errors.unknown';
 
 // إنشاء حساب: المشرف ينشئ حسابات العملاء فقط، والمشرف العام ينشئ كل الأدوار.
 // الدور والمحل يُكتبان في app_metadata، ومنها يُنشئ تريغر القاعدة الملف الشخصي مفعّلاً.
@@ -60,13 +55,21 @@ export async function createUser(_prev: FormState, fd: FormData): Promise<FormSt
   }
   if (Object.keys(errors).length) return invalid(errors);
 
-  const password = temporaryPassword();
   let userId: string;
+  let setupLink = '';
+  let linkError = '';
+  // تحقق من عنوان التطبيق قبل إنشاء الحساب؛ كلمة المرور العشوائية لا تُكشف.
+  let linkBase: string;
+  try {
+    linkBase = recoveryLink(preferred_locale);
+  } catch (e) {
+    return fail(serviceError(e));
+  }
   try {
     const admin = createAdminClient();
     const { data, error } = await admin.auth.admin.createUser({
       email,
-      password,
+      password: `${randomBytes(32).toString('base64url')}Aa9!`,
       email_confirm: true,
       app_metadata: { role, customer_id, is_active: true },
       user_metadata: { full_name, preferred_locale }
@@ -76,13 +79,21 @@ export async function createUser(_prev: FormState, fd: FormData): Promise<FormSt
       return taken ? invalid({ email: 'forms.errors.emailTaken' }) : fail('errors.unknown');
     }
     userId = data.user.id;
+    try {
+      const generated = await admin.auth.admin.generateLink({ type: 'recovery', email });
+      const token = generated.data.properties?.hashed_token;
+      if (generated.error || !token) linkError = 'auth.setup.linkFailed';
+      else setupLink = `${linkBase}#token_hash=${encodeURIComponent(token)}`;
+    } catch {
+      linkError = 'auth.setup.linkFailed';
+    }
   } catch (e) {
     return fail(serviceError(e));
   }
 
   refreshAll();
-  // كلمة المرور تُعرض مرة واحدة فقط ولا تُحفظ في أي مكان
-  return ok({ password, email, userId, name: full_name, phone: customerPhone });
+  // فشل إصدار الرابط لا يخفي إنشاء الحساب؛ يمكن إعادة إصداره من صفحة الحساب.
+  return ok({ setupLink, linkError, email, userId, name: full_name, phone: customerPhone });
 }
 
 // تعديل الدور والمحل والتفعيل: عبر دالة القاعدة admin_update_profile التي تفرض القيود بنفسها
@@ -117,7 +128,7 @@ export async function updateUser(_prev: FormState, fd: FormData): Promise<FormSt
   return ok();
 }
 
-// كلمة مرور مؤقتة جديدة لحساب نسي صاحبه كلمة المرور
+// رابط إعداد أحادي الاستخدام؛ لا تُعاد كلمة مرور ولا تتغير القديمة حتى يحفظ المالك الجديدة.
 export async function resetUserPassword(_prev: FormState, fd: FormData): Promise<FormState> {
   const caller = await currentAdmin();
   if (!caller) return fail('errors.ERR_FORBIDDEN');
@@ -135,13 +146,16 @@ export async function resetUserPassword(_prev: FormState, fd: FormData): Promise
   // المشرف يعيد تعيين كلمات مرور العملاء فقط
   if (caller.role === 'admin' && target.role !== 'customer') return fail('errors.ERR_FORBIDDEN');
 
-  const password = temporaryPassword();
   try {
     const admin = createAdminClient();
-    const { error } = await admin.auth.admin.updateUserById(user_id, { password });
-    if (error) return fail('errors.unknown');
+    const { data: authData, error: lookupError } = await admin.auth.admin.getUserById(user_id);
+    if (lookupError || !authData.user?.email) return fail('errors.ERR_NOT_FOUND');
+    const locale = authData.user.user_metadata?.preferred_locale === 'en' ? 'en' : 'ar';
+    const base = recoveryLink(locale);
+    const { data, error } = await admin.auth.admin.generateLink({ type: 'recovery', email: authData.user.email });
+    if (error || !data.properties?.hashed_token) return fail('auth.setup.linkFailed');
+    return ok({ setupLink: `${base}#token_hash=${encodeURIComponent(data.properties.hashed_token)}` });
   } catch (e) {
     return fail(serviceError(e));
   }
-  return ok({ password });
 }

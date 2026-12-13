@@ -1,3 +1,5 @@
+import { QueryError } from '@/components/listing/list-controls';
+import { selectAll } from '@/lib/paged';
 import { notFound } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { createClient } from '@/lib/supabase/server';
@@ -25,17 +27,22 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
   const me = (await getCurrentProfile())!;
   const supabase = await createClient();
 
-  const [{ data: profile }, { data: shopsData }] = await Promise.all([
+  const [{ data: profile, error: profileError }, shopsData] = await Promise.all([
     supabase
       .from('profiles')
       .select('id, full_name, role, customer_id, is_active, customer:customers(phone)')
       .eq('id', id)
       .maybeSingle<EditableUser & { customer: { phone: string | null } | null }>(),
-    supabase.from('customers').select('id, name_ar, name_en, is_active').order(locale === 'ar' ? 'name_ar' : 'name_en')
+    selectAll<{ id: string; name_ar: string; name_en: string; is_active: boolean }>((from, to) =>
+      supabase.from('customers').select('id, name_ar, name_en, is_active').order(locale === 'ar' ? 'name_ar' : 'name_en').order('id').range(from, to))
+      .catch(() => null)
   ]);
+  const shopsError = !shopsData;
+  if (profileError) return <QueryError />;
   if (!profile) notFound();
   // المشرف لا يفتح حسابات الموظفين
   if (me.role === 'admin' && profile.role !== 'customer') notFound();
+  if (shopsError) return <QueryError />;
 
   let email = '';
   let lastSignIn: string | null = null;

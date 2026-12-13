@@ -101,7 +101,7 @@ export function StaffActions({
       {asking && (
         <div className="space-y-2 rounded-control border border-line p-3">
           <label htmlFor={`reason-${orderId}`} className="block font-bold">{t('reasonFor', { action: t(asking) })}</label>
-          <textarea id={`reason-${orderId}`} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} className="field" autoFocus />
+          <textarea id={`reason-${orderId}`} rows={2} maxLength={500} value={reason} disabled={pending} onChange={(e) => setReason(e.target.value)} className="field" autoFocus />
           <div className="flex gap-2">
             <button type="button" disabled={pending} onClick={() => go(asking)} className={VARIANT[asking]}>
               {pending ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}
@@ -150,7 +150,7 @@ export function CustomerActions({ orderId, status, revision }: { orderId: string
 }
 
 // تأكيد المعمل على الاطلاع على تعديل جديد قبل متابعة التجهيز
-export function AcknowledgeChangeButton({ orderId, size = 'md' }: { orderId: string; size?: 'md' | 'lg' }) {
+export function AcknowledgeChangeButton({ orderId, revision, size = 'md' }: { orderId: string; revision: number; size?: 'md' | 'lg' }) {
   const t = useTranslations('orders.actions');
   const { pending, error, run } = useRunner();
   return (
@@ -158,7 +158,7 @@ export function AcknowledgeChangeButton({ orderId, size = 'md' }: { orderId: str
       <button
         type="button"
         disabled={pending}
-        onClick={() => run(() => acknowledgeChange(orderId))}
+        onClick={() => run(() => acknowledgeChange(orderId, revision))}
         className={`btn-primary ${size === 'lg' ? 'min-h-[56px] px-6 text-lg' : ''}`}
       >
         {pending ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <BellRing className="h-4 w-4" aria-hidden />}

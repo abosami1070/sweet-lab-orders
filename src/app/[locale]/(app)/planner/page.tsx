@@ -2,10 +2,12 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { CalendarRange } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { DATE_RE } from '@/lib/forms';
+import { calendarDate } from '@/lib/listing';
 import { formatDate, formatNumber, riyadhToday } from '@/lib/format';
 import { EmptyState, PageHeader } from '@/components/ui/page-parts';
 import { RealtimeRefresh } from '@/components/realtime-refresh';
+import { PrintButton } from '@/components/print-button';
+import { QueryError } from '@/components/listing/list-controls';
 import type { ProductUnit } from '@/types/app';
 
 type PlanRow = {
@@ -36,15 +38,26 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
   const locale = await getLocale();
   const t = await getTranslations('planner');
   const tu = await getTranslations('units');
+  const tl = await getTranslations('listing');
   const ar = locale === 'ar';
   const today = riyadhToday();
   const sp = await searchParams;
-  const date = sp.date && DATE_RE.test(sp.date) ? sp.date : today;
+  const date = calendarDate(sp.date) || today;
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
 
   const supabase = await createClient();
-  const { data } = await supabase.from('production_plan').select('*').eq('delivery_date', date);
-  const rows = ((data ?? []) as PlanRow[]).sort((a, b) =>
+  const first = await supabase.from('production_plan').select('*', { count: 'exact' }).eq('delivery_date', date)
+    .order('product_id').order('unit').range(0, 499);
+  const data = [...(first.data ?? [])] as PlanRow[];
+  let loadFailed = Boolean(first.error);
+  // Respect the Data API row limit without dropping products from a large daily plan.
+  while (!loadFailed && data.length < (first.count ?? 0)) {
+    const next = await supabase.from('production_plan').select('*').eq('delivery_date', date)
+      .order('product_id').order('unit').range(data.length, data.length + 499);
+    if (next.error || !next.data?.length) loadFailed = true;
+    else data.push(...(next.data as PlanRow[]));
+  }
+  const rows = data.sort((a, b) =>
     ar ? a.product_name_ar.localeCompare(b.product_name_ar, 'ar') : a.product_name_en.localeCompare(b.product_name_en)
   );
   const anyPending = rows.some((r) => Number(r.pending_quantity ?? 0) > 0);
@@ -53,9 +66,9 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
   return (
     <section>
       <RealtimeRefresh channel="planner" />
-      <PageHeader title={t('title')} description={t('description')} />
+      <PageHeader title={t('title')} description={t('description')} action={<PrintButton label={t('print')} />} />
 
-      <nav aria-label={t('daysLabel')} className="mb-5 flex flex-wrap gap-2">
+      <nav aria-label={t('daysLabel')} className="mb-5 flex flex-wrap gap-2 print:hidden">
         {days.map((d, i) => (
           <Link key={d} href={i === 0 ? '/planner' : `/planner?date=${d}`} aria-current={d === date ? 'page' : undefined} className={d === date ? 'btn-primary btn-sm' : 'btn-ghost btn-sm'}>
             {i === 0 ? t('today') : formatDate(locale, `${d}T12:00:00Z`, { weekday: 'short', day: 'numeric' })}
@@ -63,9 +76,17 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         ))}
       </nav>
 
+      <form action="" className="mb-5 flex flex-wrap items-end gap-2 print:hidden">
+        <label className="text-sm font-bold">
+          <span className="mb-1 block">{tl('chooseDate')}</span>
+          <input type="date" name="date" defaultValue={date} dir="ltr" className="field h-10" required />
+        </label>
+        <button type="submit" className="btn-ghost btn-sm h-10">{tl('showDate')}</button>
+      </form>
+
       <h2 className="mb-3 text-lg">{formatDate(locale, `${date}T12:00:00Z`, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
 
-      {rows.length === 0 ? (
+      {loadFailed ? <QueryError /> : rows.length === 0 ? (
         <EmptyState icon={<CalendarRange className="h-6 w-6" aria-hidden />} title={t('emptyTitle')} body={t('emptyBody')} />
       ) : (
         <div className="card overflow-x-auto">
@@ -80,7 +101,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
             </thead>
             <tbody className="divide-y divide-line">
               {rows.map((r) => (
-                <tr key={r.product_id}>
+                <tr key={`${r.product_id}:${r.unit}`}>
                   <th scope="row" className="p-3 text-start text-lg font-bold">{ar ? r.product_name_ar : r.product_name_en}</th>
                   <td className="p-3 text-xl font-extrabold">
                     {n(r.approved_quantity)} <span className="text-sm font-normal text-ink-muted">{tu(r.unit)}</span>

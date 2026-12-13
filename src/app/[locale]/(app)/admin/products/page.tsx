@@ -1,3 +1,5 @@
+import { Pagination, QueryError } from '@/components/listing/list-controls';
+import { listingHref, pageNumber } from '@/lib/listing';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { CakeSlice, ChevronLeft, Plus } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
@@ -6,6 +8,8 @@ import { formatNumber } from '@/lib/format';
 import { ActiveBadge, EmptyState, PageHeader, Section } from '@/components/ui/page-parts';
 import { Categories, type CategoryRow } from './categories';
 import type { ProductUnit } from '@/types/app';
+
+const PAGE_SIZE = 30;
 
 export async function generateMetadata() {
   const t = await getTranslations('admin.products');
@@ -25,26 +29,39 @@ type Product = {
   is_active: boolean;
 };
 
-export default async function ProductsPage() {
+export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const page = pageNumber((await searchParams).page);
+  const tl = await getTranslations('listing');
   const locale = await getLocale();
   const t = await getTranslations('admin.products');
   const tc = await getTranslations('admin.common');
   const tu = await getTranslations('units');
   const supabase = await createClient();
 
-  const [{ data: cats }, { data: prods }] = await Promise.all([
-    supabase.from('product_categories').select('id, name_ar, name_en, sort_order, is_active').order('sort_order').order('created_at'),
+  const [{ data: cats, error: catsError, count: categoryCount }, { data: prods, error: prodsError, count }] = await Promise.all([
+    supabase.from('product_categories').select('id, name_ar, name_en, sort_order, is_active, products(count)', { count: 'exact' }).order('sort_order').order('created_at').order('id').range(0, 499),
     supabase
       .from('products')
-      .select('id, category_id, sku, name_ar, name_en, unit, min_quantity, lead_days, daily_capacity, is_active')
+      .select('id, category_id, sku, name_ar, name_en, unit, min_quantity, lead_days, daily_capacity, is_active', { count: 'exact' })
       .order('is_active', { ascending: false })
       .order('sort_order')
-      .order(locale === 'ar' ? 'name_ar' : 'name_en')
+      .order(locale === 'ar' ? 'name_ar' : 'name_en').order('id')
+      .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1)
   ]);
+  if (catsError || prodsError) return <QueryError />;
+  const categoryRows = [...(cats ?? [])];
+  while (categoryRows.length < (categoryCount ?? 0)) {
+    const next = await supabase.from('product_categories')
+      .select('id, name_ar, name_en, sort_order, is_active, products(count)')
+      .order('sort_order').order('created_at').order('id').range(categoryRows.length, categoryRows.length + 499);
+    if (next.error || !next.data?.length) return <QueryError />;
+    categoryRows.push(...next.data);
+  }
   const products = (prods ?? []) as Product[];
-  const categories = ((cats ?? []) as Omit<CategoryRow, 'products'>[]).map((c) => ({
+  // Category counts span the whole catalogue, independent of the current product page.
+  const categories = (categoryRows as (Omit<CategoryRow, 'products'> & { products: { count: number }[] })[]).map((c) => ({
     ...c,
-    products: products.filter((p) => p.category_id === c.id).length
+    products: c.products[0]?.count ?? 0
   }));
 
   // تجميع حسب التصنيف بترتيبه، ثم "بدون تصنيف" في الأخير
@@ -65,7 +82,7 @@ export default async function ProductsPage() {
       <PageHeader title={t('title')} description={t('description')} action={products.length > 0 ? addButton : undefined} />
 
       {products.length === 0 ? (
-        <EmptyState icon={<CakeSlice className="h-6 w-6" aria-hidden />} title={t('emptyTitle')} body={t('emptyBody')} action={addButton} />
+        <EmptyState icon={<CakeSlice className="h-6 w-6" aria-hidden />} title={count ? tl('emptyPage') : t('emptyTitle')} body={count ? undefined : t('emptyBody')} action={addButton} />
       ) : (
         <div className="space-y-6">
           {groups.map((g) => (
@@ -100,6 +117,8 @@ export default async function ProductsPage() {
           ))}
         </div>
       )}
+
+      <Pagination page={page} pageSize={PAGE_SIZE} total={count ?? 0} href={(next) => listingHref('/admin/products', { page: next === 1 ? undefined : next })} label={t('title')} />
 
       <Section title={t('categoriesTitle')} description={t('categoriesDescription')}>
         <Categories categories={categories} />

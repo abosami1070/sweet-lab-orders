@@ -8,6 +8,7 @@ import { formatDate, formatNumber, riyadhToday } from '@/lib/format';
 import type { ProductUnit } from '@/types/app';
 
 export type OverrideRow = { capacity_date: string; max_quantity: number };
+export type UpcomingDay = { delivery_date: string; capacity: number | null; has_override: boolean; booked: number; remaining: number | null; open_orders: number };
 
 function RemoveOverride({ productId, date }: { productId: string; date: string }) {
   const t = useTranslations('admin.overrides');
@@ -24,7 +25,7 @@ function RemoveOverride({ productId, date }: { productId: string; date: string }
   );
 }
 
-export function CapacityOverrides({ productId, unit, overrides }: { productId: string; unit: ProductUnit; overrides: OverrideRow[] }) {
+export function CapacityOverrides({ productId, unit, overrides, upcoming = [] }: { productId: string; unit: ProductUnit; overrides: OverrideRow[]; upcoming?: UpcomingDay[] }) {
   const t = useTranslations('admin.overrides');
   const tu = useTranslations('units');
   const locale = useLocale();
@@ -32,6 +33,37 @@ export function CapacityOverrides({ productId, unit, overrides }: { productId: s
 
   return (
     <div className="space-y-3">
+      {upcoming.length > 0 && (
+        <div className="card overflow-x-auto">
+          <table className="w-full text-sm">
+            <caption className="px-4 pt-3 text-start font-bold">{t('upcomingTitle')}</caption>
+            <thead>
+              <tr className="text-ink-muted">
+                <th scope="col" className="px-4 py-2 text-start font-bold">{t('date')}</th>
+                <th scope="col" className="px-4 py-2 text-end font-bold">{t('capacity')}</th>
+                <th scope="col" className="px-4 py-2 text-end font-bold">{t('booked')}</th>
+                <th scope="col" className="px-4 py-2 text-end font-bold">{t('remainingCol')}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {upcoming.map((d) => (
+                <tr key={d.delivery_date}>
+                  <th scope="row" className="px-4 py-2 text-start font-normal">
+                    {formatDate(locale, `${d.delivery_date}T12:00:00`, { weekday: 'short', day: 'numeric', month: 'short' })}
+                    {d.has_override && <span className="ms-2 text-xs text-ink-muted">{t('overrideTag')}</span>}
+                  </th>
+                  <td className="px-4 py-2 text-end tabular-nums">{d.capacity === null ? t('unlimited') : formatNumber(locale, d.capacity)}</td>
+                  <td className="px-4 py-2 text-end tabular-nums">{formatNumber(locale, d.booked)}</td>
+                  <td className={`px-4 py-2 text-end font-bold tabular-nums ${d.remaining === 0 ? 'text-danger' : ''}`}>
+                    {d.remaining === null ? '—' : formatNumber(locale, d.remaining)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="px-4 pb-3 text-xs text-ink-muted">{t('upcomingHint', { unit: tu(unit) })}</p>
+        </div>
+      )}
       {overrides.length > 0 && (
         <ul className="card divide-y divide-line">
           {overrides.map((o) => (

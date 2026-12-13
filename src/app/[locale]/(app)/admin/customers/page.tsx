@@ -1,3 +1,5 @@
+import { Pagination, QueryError } from '@/components/listing/list-controls';
+import { listingHref, pageNumber } from '@/lib/listing';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { ChevronLeft, Plus, Store } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
@@ -5,6 +7,8 @@ import { createClient } from '@/lib/supabase/server';
 import { displayPhone } from '@/lib/forms';
 import { formatNumber } from '@/lib/format';
 import { ActiveBadge, EmptyState, PageHeader } from '@/components/ui/page-parts';
+
+const PAGE_SIZE = 30;
 
 export async function generateMetadata() {
   const t = await getTranslations('admin.customers');
@@ -23,16 +27,20 @@ type Row = {
 };
 
 // قائمة المحلات: المفعّلة أولاً ثم الموقوفة
-export default async function CustomersPage() {
+export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const page = pageNumber((await searchParams).page);
+  const tl = await getTranslations('listing');
   const locale = await getLocale();
   const t = await getTranslations('admin.customers');
   const tc = await getTranslations('admin.common');
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error, count } = await supabase
     .from('customers')
-    .select('id, name_ar, name_en, contact_name, phone, is_active, customer_branches(count), profiles(count)')
+    .select('id, name_ar, name_en, contact_name, phone, is_active, customer_branches(count), profiles(count)', { count: 'exact' })
     .order('is_active', { ascending: false })
-    .order(locale === 'ar' ? 'name_ar' : 'name_en');
+    .order(locale === 'ar' ? 'name_ar' : 'name_en').order('id')
+    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  if (error) return <QueryError />;
   const rows = (data ?? []) as unknown as Row[];
 
   const addButton = (
@@ -47,7 +55,7 @@ export default async function CustomersPage() {
       <PageHeader title={t('title')} description={t('description')} action={rows.length > 0 ? addButton : undefined} />
 
       {rows.length === 0 ? (
-        <EmptyState icon={<Store className="h-6 w-6" aria-hidden />} title={t('emptyTitle')} body={t('emptyBody')} action={addButton} />
+        <EmptyState icon={<Store className="h-6 w-6" aria-hidden />} title={count ? tl('emptyPage') : t('emptyTitle')} body={count ? undefined : t('emptyBody')} action={addButton} />
       ) : (
         <ul className="grid gap-3 md:grid-cols-2">
           {rows.map((c) => (
@@ -75,6 +83,7 @@ export default async function CustomersPage() {
           ))}
         </ul>
       )}
+      <Pagination page={page} pageSize={PAGE_SIZE} total={count ?? 0} href={(next) => listingHref('/admin/customers', { page: next === 1 ? undefined : next })} label={t('title')} />
     </section>
   );
 }

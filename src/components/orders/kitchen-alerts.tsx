@@ -45,6 +45,11 @@ export function KitchenAlerts({ known }: { known: Known }) {
     try {
       setSoundOn(localStorage.getItem(STORAGE_KEY) === '1');
     } catch {}
+    return () => {
+      const ctx = audioRef.current;
+      audioRef.current = null;
+      if (ctx && ctx.state !== 'closed') void ctx.close().catch(() => {});
+    };
   }, []);
 
   useEffect(() => {
@@ -62,7 +67,9 @@ export function KitchenAlerts({ known }: { known: Known }) {
       toastTimer = setTimeout(() => setToast(null), 8000);
       const ctx = audioRef.current;
       if (ctx && ctx.state !== 'closed') {
-        void ctx.resume().then(() => chime(ctx));
+        void ctx.resume().then(() => {
+          if (audioRef.current === ctx && ctx.state === 'running') chime(ctx);
+        }).catch(() => setReady(false));
       }
       if ('vibrate' in navigator) navigator.vibrate?.(200);
     };
@@ -87,11 +94,22 @@ export function KitchenAlerts({ known }: { known: Known }) {
           subscribedOnce = true;
         }
       });
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    // Realtime applies RLS to the new row, so an order that leaves the kitchen's view (for example,
+    // returned for review) sends no event to this board. A light periodic refresh removes it.
+    const poll = setInterval(() => {
+      if (document.visibilityState === 'visible') refresh();
+    }, 60_000);
     window.addEventListener('online', refresh);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
+      clearInterval(poll);
       clearTimeout(refreshTimer);
       clearTimeout(toastTimer);
       window.removeEventListener('online', refresh);
+      document.removeEventListener('visibilitychange', onVisible);
       supabase.removeChannel(channel);
     };
   }, [router, t]);
@@ -108,13 +126,16 @@ export function KitchenAlerts({ known }: { known: Known }) {
     if (!Ctx) return;
     audioRef.current ??= new Ctx();
     const ctx = audioRef.current;
-    void ctx.resume().then(() => chime(ctx));
-    setSoundOn(true);
-    setReady(true);
-    store('1');
+    void ctx.resume().then(() => {
+      if (audioRef.current !== ctx || ctx.state !== 'running') return;
+      chime(ctx);
+      setSoundOn(true);
+      setReady(true);
+      store('1');
+    }).catch(() => setReady(false));
   };
   const disable = () => {
-    void audioRef.current?.close();
+    void audioRef.current?.close().catch(() => {});
     audioRef.current = null;
     setSoundOn(false);
     setReady(false);
@@ -124,12 +145,12 @@ export function KitchenAlerts({ known }: { known: Known }) {
 
   return (
     <>
-      <button type="button" onClick={active ? disable : enable} className={active ? 'btn-primary' : 'btn-ghost'} aria-pressed={active}>
+      <button type="button" onClick={active ? disable : enable} className={`${active ? 'btn-primary' : 'btn-ghost'} print:hidden`} aria-pressed={active}>
         {active ? <Bell className="h-4 w-4" aria-hidden /> : <BellOff className="h-4 w-4" aria-hidden />}
         {active ? t('soundOn') : soundOn ? t('soundTap') : t('soundOff')}
       </button>
       {toast && (
-        <div role="alert" className="fixed inset-x-4 top-4 z-50 mx-auto max-w-lg rounded-card border-2 border-primary bg-surface p-4 text-center text-lg font-extrabold shadow-lg">
+        <div role="alert" className="print:hidden fixed inset-x-4 top-4 z-50 mx-auto max-w-lg rounded-card border-2 border-primary bg-surface p-4 text-center text-lg font-extrabold shadow-lg">
           {toast}
         </div>
       )}

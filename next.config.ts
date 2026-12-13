@@ -5,6 +5,8 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Container builds opt in; standard builds keep `next start` support.
+  output: process.env.BUILD_STANDALONE === '1' ? 'standalone' : undefined,
   async headers() {
     return [
       {

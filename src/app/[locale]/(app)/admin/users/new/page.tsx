@@ -1,3 +1,5 @@
+import { QueryError } from '@/components/listing/list-controls';
+import { selectAll } from '@/lib/paged';
 import { getTranslations } from 'next-intl/server';
 import { createClient } from '@/lib/supabase/server';
 import { hasServiceKey } from '@/lib/supabase/admin';
@@ -27,8 +29,11 @@ export default async function NewUserPage({
   const t = await getTranslations('admin.users');
   const me = (await getCurrentProfile())!;
   const supabase = await createClient();
-  const { data } = await supabase.from('customers').select('id, name_ar, name_en, is_active').order('is_active', { ascending: false }).order(locale === 'ar' ? 'name_ar' : 'name_en');
-  const shops = (data ?? []) as ShopOption[];
+  // All shops, page by page, so none is missing from the picker beyond the Data API row limit.
+  const shops = await selectAll<ShopOption>((from, to) =>
+    supabase.from('customers').select('id, name_ar, name_en, is_active').order('is_active', { ascending: false })
+      .order(locale === 'ar' ? 'name_ar' : 'name_en').order('id').range(from, to)).catch(() => null);
+  if (!shops) return <QueryError />;
   // المشرف العام يرى العميل أولاً لأنه الأكثر استخداماً
   const roles: AppRole[] = me.role === 'super_admin' ? ['customer', 'kitchen_staff', 'admin', 'super_admin'] : ['customer'];
   const defaultCustomer = customer && isUuid(customer) ? customer : undefined;

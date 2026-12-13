@@ -56,4 +56,8 @@ export const needsReason = (to: OrderStatus, from: OrderStatus) =>
 
 export const EDITABLE_BY_CUSTOMER: OrderStatus[] = ['pending_approval', 'needs_review'];
 export const EDITABLE_BY_ADMIN: OrderStatus[] = ['pending_approval', 'needs_review', 'awaiting_kitchen', 'acknowledged', 'in_production'];
+// The kitchen holds the order in these states; an edit then alerts it and needs a reason
+// (enforced again by public.update_order).
+export const KITCHEN_HOLD_STATUSES: OrderStatus[] = ['awaiting_kitchen', 'acknowledged', 'in_production'];
+export const editNeedsReason = (status: OrderStatus) => KITCHEN_HOLD_STATUSES.includes(status);
 export const OPEN_STATUSES: OrderStatus[] = ['pending_approval', 'needs_review', 'awaiting_kitchen', 'acknowledged', 'in_production', 'ready'];

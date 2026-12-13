@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { CheckCircle2, ChevronLeft, Circle } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import { createClient } from '@/lib/supabase/server';
+import { QueryError } from '@/components/listing/list-controls';
 import type { Profile } from '@/types/app';
 
 // خطوات تجهيز المعمل قبل استقبال أول طلب. تختفي عند اكتمالها كلها.
@@ -16,6 +17,9 @@ export async function SetupChecklist({ profile }: { profile: Profile }) {
     supabase.from('profiles').select('id', head).eq('role', 'customer').eq('is_active', true),
     supabase.from('profiles').select('id', head).eq('role', 'kitchen_staff').eq('is_active', true)
   ]);
+  if (results.some((result) => result.error)) {
+    return <section className="mt-6" aria-label={t('title')}><QueryError /></section>;
+  }
   const [products, windows, shops, shopAccounts, kitchenAccounts] = results.map((r) => r.count ?? 0);
 
   const steps = [
