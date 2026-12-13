@@ -3,7 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { currentAdmin, refreshAll } from './guard';
 import {
-  bool, checkText, dbErrorKey, DATE_RE, fail, invalid, num, ok, optStr, str, TIME_RE, toLatinDigits,
+  bool, checkText, dbErrorKey, DATE_RE, fail, invalid, needsConfirm, num, ok, optStr, str, TIME_RE, toLatinDigits,
   type FieldErrors, type FormState
 } from '@/lib/forms';
 import { riyadhToday } from '@/lib/format';
@@ -84,6 +84,13 @@ export async function addClosedDate(_prev: FormState, fd: FormData): Promise<For
   if (Object.keys(errors).length) return invalid(errors);
 
   const supabase = await createClient();
+  // Closing does not cancel existing orders; make the admin confirm when the day already has some.
+  if (!bool(fd, 'confirmed')) {
+    const { count, error: countError } = await supabase.from('orders').select('id', { count: 'exact', head: true })
+      .eq('delivery_date', closed_date).not('status', 'in', '(rejected,cancelled,delivered)');
+    if (countError) return fail('errors.ERR_DATA_LOAD');
+    if (count) return needsConfirm('admin.closed.bookedDay', { count });
+  }
   const { error } = await supabase
     .from('closed_dates')
     .insert({ closed_date, reason_ar, reason_en, created_by: admin.id })

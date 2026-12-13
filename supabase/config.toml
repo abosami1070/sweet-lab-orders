@@ -18,5 +18,7 @@ additional_redirect_urls = ["http://localhost:3000"]
 enable_signup = false
 
 [auth.email]
-enable_signup = false
+# تنبيه: هذا الحقل يفعّل مزوّد البريد نفسه؛ لو كان false لتعطّل تسجيل الدخول بالبريد كليًا.
+# التسجيل الذاتي ممنوع من [auth] enable_signup = false أعلاه.
+enable_signup = true
 enable_confirmations = false

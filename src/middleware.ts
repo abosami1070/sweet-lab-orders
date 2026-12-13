@@ -8,7 +8,7 @@ const PUBLIC_PATHS = ['/login'];
 
 export async function middleware(request: NextRequest) {
   // 1) اللغة: يضيف /ar أو /en ويحترم الكوكي NEXT_LOCALE
-  const response = intlMiddleware(request);
+  let response = intlMiddleware(request);
   if (response.headers.get('location')) return response;
 
   // 2) تحديث جلسة Supabase في الكوكيز
@@ -19,6 +19,9 @@ export async function middleware(request: NextRequest) {
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (cookiesToSet) => {
+          // Pass a refreshed session to the Server Components in this request too.
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          response = intlMiddleware(request);
           cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         }
       }
@@ -47,7 +50,7 @@ export async function middleware(request: NextRequest) {
   if (!user && !isPublic) {
     return redirectTo(`/${locale}/login`, path !== '/' ? { next: path } : undefined);
   }
-  if (user && isPublic && !request.nextUrl.searchParams.has('error')) {
+  if (user && isPublic && path !== '/login/setup' && !request.nextUrl.searchParams.has('error')) {
     return redirectTo(`/${locale}`);
   }
   return response;

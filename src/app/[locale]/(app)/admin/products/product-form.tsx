@@ -29,7 +29,7 @@ export type CategoryOption = { id: string; name_ar: string; name_en: string };
 // حقل رقمي: نصي مع لوحة أرقام حتى يقبل الأرقام العربية ويتحقق منها الخادم
 const numberInput = { type: 'text', inputMode: 'decimal', dir: 'ltr', className: 'field rtl:text-right tabular-nums' } as const;
 
-export function ProductForm({ product, categories }: { product?: ProductRow; categories: CategoryOption[] }) {
+export function ProductForm({ product, categories, unitLocked = false }: { product?: ProductRow; categories: CategoryOption[]; unitLocked?: boolean }) {
   const t = useTranslations('admin.products');
   const tu = useTranslations('units');
   const tf = useTranslations('forms');
@@ -79,12 +79,15 @@ export function ProductForm({ product, categories }: { product?: ProductRow; cat
           <p className="text-sm text-ink-muted">{t('orderingHint')}</p>
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field id="unit" label={t('unit')} error={err('unit')}>
-            <select {...describe('unit', err('unit'))} defaultValue={product?.unit ?? 'piece'} className="field">
+          <Field id="unit" label={t('unit')} error={err('unit')} hint={unitLocked ? t('unitLocked') : undefined}>
+            {/* An ordered product keeps its unit (database rule ERR_UNIT_LOCKED); the value is still submitted. */}
+            <select {...describe('unit', err('unit'), unitLocked ? t('unitLocked') : undefined)} name={unitLocked ? undefined : 'unit'}
+              defaultValue={product?.unit ?? 'piece'} disabled={unitLocked} className="field">
               {PRODUCT_UNITS.map((u) => (
                 <option key={u} value={u}>{tu(u)}</option>
               ))}
             </select>
+            {unitLocked && <input type="hidden" name="unit" value={product?.unit} />}
           </Field>
           <Field id="min_quantity" label={t('minQuantity')} error={err('min_quantity')} hint={t('minQuantityHint')}>
             <input {...describe('min_quantity', err('min_quantity'), t('minQuantityHint'))} {...numberInput} defaultValue={product?.min_quantity ?? 1} />

@@ -35,8 +35,10 @@ export function navForRole(role: AppRole): NavItem[] {
       return customerNav;
     case 'kitchen_staff':
       return kitchenNav;
-    case 'admin':
     case 'super_admin':
+      // المشرف العام يملك صلاحيات المعمل أيضاً، فتظهر له لوحة المعمل بعد جدول الإنتاج
+      return [...adminNav.slice(0, 3), { href: '/kitchen', key: 'kitchenBoard', icon: 'chef' }, ...adminNav.slice(3)];
+    case 'admin':
       // المشرف يرى حسابات العملاء فقط داخل صفحة المستخدمين، والمشرف العام يرى الجميع
       return adminNav;
   }

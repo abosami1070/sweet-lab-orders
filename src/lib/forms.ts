@@ -11,12 +11,18 @@ export type FormState = {
   at?: number;
   // بيانات تُعرض مرة واحدة بعد النجاح (كلمة مرور مؤقتة مثلاً)
   data?: Record<string, string>;
+  // تحذير يحتاج تأكيدًا صريحًا قبل الحفظ (مثل خفض الطاقة تحت المحجوز)؛ يُعاد الإرسال مع confirmed=on
+  confirm?: { key: string; values: Record<string, string> };
 };
 
 export const idle: FormState = { status: 'idle' };
 export const ok = (data?: Record<string, string>): FormState => ({ status: 'ok', at: Date.now(), data });
 export const fail = (error: string, fields?: FieldErrors): FormState => ({ status: 'error', error, fields, at: Date.now() });
 export const invalid = (fields: FieldErrors): FormState => fail('forms.errors.checkFields', fields);
+export const needsConfirm = (key: string, values: Record<string, string | number>): FormState => ({
+  status: 'error', error: key, at: Date.now(),
+  confirm: { key, values: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, String(v)])) }
+});
 
 export const str = (fd: FormData, key: string) => String(fd.get(key) ?? '').trim();
 export const optStr = (fd: FormData, key: string) => str(fd, key) || null;

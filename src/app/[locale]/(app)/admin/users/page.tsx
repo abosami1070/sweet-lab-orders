@@ -1,3 +1,5 @@
+import { Pagination, QueryError } from '@/components/listing/list-controls';
+import { listingHref, pageNumber } from '@/lib/listing';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { ChevronLeft, KeyRound, UserPlus, Users } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
@@ -7,6 +9,8 @@ import { getCurrentProfile } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
 import { ActiveBadge, EmptyState, PageHeader } from '@/components/ui/page-parts';
 import type { AppRole } from '@/types/app';
+
+const PAGE_SIZE = 30;
 
 export async function generateMetadata() {
   const t = await getTranslations('admin.users');
@@ -21,22 +25,29 @@ type Row = {
   customer: { name_ar: string; name_en: string } | null;
 };
 
-const ROLE_ORDER: AppRole[] = ['super_admin', 'admin', 'kitchen_staff', 'customer'];
-
 // البريد وآخر دخول من Auth (بمفتاح الخدمة في الخادم فقط)
-async function authInfo() {
+async function authInfo(ids: string[]) {
   const info = new Map<string, { email: string; last: string | null }>();
   if (!hasServiceKey()) return info;
   try {
-    const { data } = await createAdminClient().auth.admin.listUsers({ page: 1, perPage: 1000 });
-    for (const u of data?.users ?? []) info.set(u.id, { email: u.email ?? '', last: u.last_sign_in_at ?? null });
+    const admin = createAdminClient();
+    // Read only the accounts on this page; directory size no longer caps email metadata.
+    for (let offset = 0; offset < ids.length; offset += 5) {
+      const results = await Promise.all(ids.slice(offset, offset + 5).map((id) => admin.auth.admin.getUserById(id)));
+      for (const { data } of results) {
+        const u = data?.user;
+        if (u) info.set(u.id, { email: u.email ?? '', last: u.last_sign_in_at ?? null });
+      }
+    }
   } catch {
     // نعرض القائمة بدون البريد بدل إيقاف الصفحة
   }
   return info;
 }
 
-export default async function UsersPage() {
+export default async function UsersPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  const page = pageNumber((await searchParams).page);
+  const tl = await getTranslations('listing');
   const locale = await getLocale();
   const t = await getTranslations('admin.users');
   const tc = await getTranslations('admin.common');
@@ -46,14 +57,16 @@ export default async function UsersPage() {
 
   let query = supabase
     .from('profiles')
-    .select('id, full_name, role, is_active, customer:customers(name_ar, name_en)')
-    .order('full_name');
+    .select('id, full_name, role, is_active, customer:customers(name_ar, name_en)', { count: 'exact' })
+    .order('role').order('is_active', { ascending: false }).order('full_name').order('id')
+    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   // المشرف يدير حسابات العملاء فقط
   if (me.role === 'admin') query = query.eq('role', 'customer');
-  const [{ data }, info] = await Promise.all([query, authInfo()]);
-  const rows = ((data ?? []) as unknown as Row[]).sort(
-    (a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || Number(b.is_active) - Number(a.is_active)
-  );
+  const { data, error, count } = await query;
+  if (error) return <QueryError />;
+  // app_role is declared in this order: super_admin, admin, kitchen_staff, customer.
+  const rows = (data ?? []) as unknown as Row[];
+  const info = await authInfo(rows.map((row) => row.id));
   const serviceReady = hasServiceKey();
 
   const addButton = serviceReady ? (
@@ -78,7 +91,7 @@ export default async function UsersPage() {
       )}
 
       {rows.length === 0 ? (
-        <EmptyState icon={<Users className="h-6 w-6" aria-hidden />} title={t('emptyTitle')} body={t('emptyBody')} action={addButton} />
+        <EmptyState icon={<Users className="h-6 w-6" aria-hidden />} title={count ? tl('emptyPage') : t('emptyTitle')} body={count ? undefined : t('emptyBody')} action={addButton} />
       ) : (
         <ul className="card divide-y divide-line">
           {rows.map((u) => {
@@ -113,6 +126,7 @@ export default async function UsersPage() {
           })}
         </ul>
       )}
+      <Pagination page={page} pageSize={PAGE_SIZE} total={count ?? 0} href={(next) => listingHref('/admin/users', { page: next === 1 ? undefined : next })} label={t('title')} />
     </section>
   );
 }

@@ -7,3 +7,8 @@ out
 next-env.d.ts
 supabase/.branches
 supabase/.temp
+
+# Local test reports / exported artifacts
+artifacts/
+*.zip
+test-results/

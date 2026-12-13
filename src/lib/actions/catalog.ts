@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { currentAdmin, refreshAll } from './guard';
 import {
-  bool, checkText, dbErrorKey, DATE_RE, fail, invalid, isUuid, num, ok, optStr, str,
+  bool, checkText, dbErrorKey, DATE_RE, fail, needsConfirm, invalid, isUuid, num, ok, optStr, str,
   type FieldErrors, type FormState
 } from '@/lib/forms';
 import { riyadhToday } from '@/lib/format';
@@ -132,6 +132,11 @@ export async function saveProduct(_prev: FormState, fd: FormData): Promise<FormS
   const unique = { products_sku_key: 'forms.errors.skuTaken' };
 
   if (id) {
+    if (daily_capacity !== null && !bool(fd, 'confirmed')) {
+      const warning = await capacityBelowBooked(supabase, id, daily_capacity);
+      if (warning === 'error') return fail('errors.ERR_DATA_LOAD');
+      if (warning) return needsConfirm('admin.products.capacityBelowBooked', warning);
+    }
     const { error } = await supabase.from('products').update(row).eq('id', id).select('id').single();
     if (error) return fail(dbErrorKey(error, unique), error.code === '23505' ? { sku: 'forms.errors.skuTaken' } : undefined);
     refreshAll();
@@ -142,6 +147,22 @@ export async function saveProduct(_prev: FormState, fd: FormData): Promise<FormS
   if (error || !data) return fail(dbErrorKey(error, unique), error?.code === '23505' ? { sku: 'forms.errors.skuTaken' } : undefined);
   refreshAll();
   redirect(`/${localeOf(fd)}/admin/products/${data.id}?created=1`);
+}
+
+// Upcoming days (without a day override) whose bookings exceed a proposed daily capacity.
+async function capacityBelowBooked(supabase: Awaited<ReturnType<typeof createClient>>, productId: string, capacity: number) {
+  const { data: settings, error: settingsError } = await supabase.from('app_settings').select('max_days_ahead').maybeSingle<{ max_days_ahead: number }>();
+  if (settingsError || !settings) return 'error' as const;
+  const from = riyadhToday();
+  const end = new Date(`${from}T00:00:00Z`);
+  end.setUTCDate(end.getUTCDate() + Math.min(settings.max_days_ahead, 92));
+  const { data, error } = await supabase.rpc('capacity_overview', { p_from: from, p_to: end.toISOString().slice(0, 10), p_product_id: productId })
+    .order('delivery_date');
+  if (error || !data) return 'error' as const;
+  // Only days this change makes worse: re-saving an unchanged or higher capacity asks nothing.
+  const days = (data as { delivery_date: string; has_override: boolean; booked: number | string; capacity: number | string | null }[])
+    .filter((d) => !d.has_override && Number(d.booked) > capacity && (d.capacity === null || capacity < Number(d.capacity)));
+  return days.length ? { days: days.length, date: days[0].delivery_date } : null;
 }
 
 // ---------- الطاقة الإنتاجية ليوم محدد ----------
@@ -158,6 +179,13 @@ export async function saveCapacityOverride(_prev: FormState, fd: FormData): Prom
   if (Object.keys(errors).length) return invalid(errors);
 
   const supabase = await createClient();
+  if (!bool(fd, 'confirmed')) {
+    const { data: day, error: dayError } = await supabase
+      .rpc('capacity_overview', { p_from: capacity_date, p_to: capacity_date, p_product_id: product_id }).maybeSingle<{ booked: number | string }>();
+    if (dayError) return fail('errors.ERR_DATA_LOAD');
+    const booked = Number(day?.booked ?? 0);
+    if (max_quantity! < booked) return needsConfirm('admin.overrides.belowBooked', { booked, max: max_quantity! });
+  }
   const { error } = await supabase
     .from('product_capacity_overrides')
     .upsert({ product_id, capacity_date, max_quantity: max_quantity! }, { onConflict: 'product_id,capacity_date' })

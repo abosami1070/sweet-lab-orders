@@ -28,10 +28,18 @@ export function RealtimeRefresh({ channel }: { channel: string }) {
         }
       });
 
+    // Safari يوقف الاتصال المباشر للتبويب في الخلفية: نحدّث فور ظهوره ليلتقط ما فات
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
     window.addEventListener('online', refresh);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       clearTimeout(timer);
       window.removeEventListener('online', refresh);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', onVisible);
       supabase.removeChannel(sub);
     };
   }, [channel, router]);

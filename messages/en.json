@@ -14,7 +14,8 @@
     "offline": "You're offline. Changes won't be saved until the connection is back.",
     "backOnline": "Back online.",
     "riyadhTime": "Riyadh time",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "skipToContent": "Skip to content"
   },
   "roles": {
     "super_admin": "Super admin",
@@ -63,6 +64,25 @@
       "rateLimited": "Too many attempts. Wait a minute and try again.",
       "network": "Couldn't reach the server. Check your connection and try again.",
       "generic": "Couldn't sign in. Try again."
+    },
+    "setup": {
+      "title": "Set your password",
+      "description": "Choose a password for your account. This link can be used once and expires according to the system settings.",
+      "loading": "Preparing the form…",
+      "password": "New password",
+      "confirmPassword": "Confirm password",
+      "passwordLength": "Use a password between 12 and 128 characters.",
+      "passwordMismatch": "The passwords do not match.",
+      "confirmHint": "Saving explicitly confirms use of this password link. Opening the page alone does not use it.",
+      "save": "Confirm and save password",
+      "saved": "Your password was saved and previous sessions were signed out. You can now sign in.",
+      "signIn": "Sign in",
+      "invalidLink": "This link is invalid, used or expired. Ask the admin for a new link.",
+      "updateFailed": "The password could not be saved after the link was verified. Ask the admin for a new link.",
+      "savedSignOutFailed": "Your password was saved, but previous sessions could not be confirmed as signed out. Contact the admin and sign in with your new password.",
+      "networkError": "The link could not be verified due to a connection issue. Try again, or request a new link if it has expired.",
+      "configurationError": "APP_URL is missing or invalid. Check the server configuration.",
+      "linkFailed": "The password setup link could not be generated. Try again from the account page."
     }
   },
   "home": {
@@ -73,7 +93,22 @@
     "liveHint": "Numbers update automatically on every change",
     "emptyCustomer": "No orders yet. Your shop's first order starts from “New order”.",
     "emptyStaff": "No orders in these statuses right now.",
-    "openSection": "Open"
+    "openSection": "Open",
+    "workspace": "Your Sweet Lab workspace",
+    "openOrders": "open orders",
+    "quickAccess": "Quick access",
+    "accessHint": "Available sections follow your account permissions.",
+    "shortcuts": {
+      "newOrder": "Choose products and a delivery date",
+      "myOrders": "Track open orders and order history",
+      "orders": "Review, approve and follow order progress",
+      "planner": "Plan production quantities by delivery day",
+      "products": "Manage products, units and production capacity",
+      "customers": "Shop, branch and contact details",
+      "users": "Manage team and customer accounts",
+      "settings": "Delivery windows, closures and ordering rules",
+      "kitchenBoard": "Receive, prepare and hand over orders"
+    }
   },
   "pages": {
     "newOrder": {
@@ -143,7 +178,13 @@
     "ERR_CANNOT_CHANGE_OWN_ROLE": "You can't change your own role or deactivate yourself",
     "ERR_LAST_SUPER_ADMIN": "At least one super admin must remain",
     "unknown": "Something went wrong. Try again",
-    "ERR_SERVICE_KEY_MISSING": "Account creation needs the service key set in Vercel"
+    "ERR_SERVICE_KEY_MISSING": "Account creation needs the service key set in Vercel",
+    "ERR_DATA_LOAD": "Could not load data. Please retry.",
+    "ERR_WINDOW_PASSED": "The selected delivery window has passed. Choose another window.",
+    "ERR_PREP_TIME": "There is not enough preparation time before the delivery window starts.",
+    "ERR_NO_CHANGES": "Nothing in the order changed. Change an item, the schedule, or the notes before saving.",
+    "ERR_UNIT_LOCKED": "An ordered product cannot change its unit. Create a new product with the new unit and retire the old one.",
+    "ERR_DATE_RANGE": "The date range is not valid."
   },
   "units": {
     "piece": "piece",
@@ -185,7 +226,8 @@
       "dateRequired": "Choose a date",
       "datePast": "Date can’t be in the past",
       "dateTaken": "This date is already added"
-    }
+    },
+    "confirmProceed": "I understand, save anyway"
   },
   "admin": {
     "common": {
@@ -286,7 +328,9 @@
       "summaryMin": "Min {qty} {unit}",
       "summaryCapacity": "Up to {qty} {unit} a day",
       "summaryNoCapacity": "No daily limit",
-      "summaryLead": "{count, plural, =0 {Same day} one {1 day ahead} other {{n} days ahead}}"
+      "summaryLead": "{count, plural, =0 {Same day} one {1 day ahead} other {{n} days ahead}}",
+      "capacityBelowBooked": "The new daily capacity is below what is booked on {days} upcoming day(s) (first: {date}). Existing orders stay; no new order for this product will be accepted on those days.",
+      "unitLocked": "The unit is fixed because this product has been ordered. For a different unit, create a new product."
     },
     "categories": {
       "add": "Add category",
@@ -311,7 +355,15 @@
       "remove": "Remove",
       "removing": "Removing…",
       "closedForProduct": "Paused this day",
-      "maxPerDay": "Up to {qty} {unit}"
+      "maxPerDay": "Up to {qty} {unit}",
+      "belowBooked": "{booked} is already booked for this product on this day, more than the new limit of {max}. Existing orders stay; no new order for this product will be accepted that day.",
+      "upcomingTitle": "Capacity in the coming days",
+      "capacity": "Capacity",
+      "booked": "Booked",
+      "remainingCol": "Remaining",
+      "overrideTag": "override",
+      "unlimited": "No limit",
+      "upcomingHint": "Quantities in {unit}. Booked includes every order that is not rejected or cancelled — the same figure the system checks when accepting an order."
     },
     "settings": {
       "title": "Settings",
@@ -345,14 +397,15 @@
       "add": "Add closed day",
       "added": "Closed day added",
       "remove": "Remove",
-      "removing": "Removing…"
+      "removing": "Removing…",
+      "bookedDay": "This day has {count} open order(s). Closing only stops new orders; it does not cancel existing ones. Review them after closing."
     },
     "users": {
       "title": "Users",
       "description": "Shop, kitchen and admin accounts.",
       "descriptionAdmin": "Shop accounts. Kitchen and admin accounts are managed by the super admin.",
       "add": "Open account",
-      "addDescription": "The account gets a temporary password shown once for you to send.",
+      "addDescription": "After creation, a password setup link appears for you to send to the account owner.",
       "editTitle": "Edit account",
       "emptyTitle": "No accounts yet",
       "emptyBody": "Open a shop account so it can start ordering.",
@@ -374,7 +427,7 @@
         "admin": "Admin: approves orders, manages shops and products",
         "super_admin": "Super admin: everything, including kitchen and admin accounts"
       },
-      "createNote": "A temporary password appears once after creation; send it to the account owner.",
+      "createNote": "The account owner chooses their own password using a single-use link with a limited lifetime.",
       "create": "Open account",
       "creating": "Creating…",
       "openAccount": "View account",
@@ -386,11 +439,11 @@
       "lastSignIn": "Last sign-in {date}",
       "neverSignedIn": "Never signed in",
       "passwordSection": "Password",
-      "passwordSectionHint": "If the owner forgot their password, create a new temporary one.",
-      "resetPassword": "New temporary password",
+      "passwordSectionHint": "Generate a link so the account owner can choose a new password themselves.",
+      "resetPassword": "Generate password setup link",
       "resetting": "Creating…",
-      "resetHint": "The old password stops working immediately.",
-      "resetConfirm": "Create a new password? The old one stops working immediately.",
+      "resetHint": "The current password remains unchanged until the owner saves a new one. A new recovery link invalidates the previous recovery link.",
+      "resetConfirm": "Generate a new password setup link for this account?",
       "passwordTitle": "Temporary password",
       "passwordOnce": "Shown only this time. Copy or send it now.",
       "temporaryPassword": "Password",
@@ -400,7 +453,13 @@
       "copyManually": "Copy this text:",
       "sendWhatsapp": "Send to shop on WhatsApp",
       "shareWhatsapp": "Share on WhatsApp",
-      "shareMessage": "Hello {name},\nYour Sweet Lab ordering account is ready.\nSign in: {url}\nEmail: {email}\nPassword: {password}"
+      "shareMessage": "Hello {name},\nYour Sweet Lab ordering account is ready.\nSign in: {url}\nEmail: {email}\nPassword: {password}",
+      "setupLinkTitle": "Password setup link",
+      "setupLinkHint": "This sensitive link can be used once. Its lifetime is set in Supabase. Share it only with the account owner; no password is shared.",
+      "setupLinkLabel": "Link",
+      "copySetupLink": "Copy link",
+      "createdWithoutLink": "The account was created, but the link could not be generated. Open the account page and generate a password setup link.",
+      "shareSetupMessage": "Hello {name},\nYour Sweet Lab account is ready.\nEmail: {email}\nChoose a password using this time-limited link: {url}\nThis link is private and can be used once."
     }
   },
   "orders": {
@@ -436,7 +495,15 @@
       "offline": "You’re offline. Sending works again when you reconnect.",
       "networkError": "Connection dropped while sending. Tap again — the order won’t be duplicated.",
       "noProductsTitle": "No products available to order right now",
-      "noProductsBody": "Please contact the lab admin."
+      "noProductsBody": "Please contact the lab admin.",
+      "inactiveExisting": "This product is inactive. Keep, reduce, or remove its existing quantity.",
+      "windowInactive": "no longer offered",
+      "warnWindowInactive": "The current delivery window was retired. To change the schedule or add quantities, choose an available window.",
+      "unitChangedExisting": "This product’s unit changed in the catalogue after ordering. Keep, reduce, or remove the saved quantity.",
+      "remaining": "Left for the delivery day: {qty} {unit}",
+      "noneRemaining": "No capacity left for this product on the delivery day",
+      "overRemaining": "More than is left for the delivery day ({qty} {unit})",
+      "remainingUnavailable": "Remaining capacity could not be shown right now; it is still checked when you send."
     },
     "new": {
       "title": "New order",
@@ -466,7 +533,10 @@
       "edit": "Edit order",
       "reorder": "Order again",
       "editItems": "Edit items",
-      "history": "Order history"
+      "history": "Order history",
+      "printReceipt": "Print delivery receipt",
+      "receiptSignature": "Received by (name & signature): ____________________     Date: ____________",
+      "placedByAdmin": "Order recorded. Approve it now to send it to the kitchen."
     },
     "edit": {
       "title": "Edit order",
@@ -492,7 +562,13 @@
         "review": "No orders awaiting a decision",
         "active": "No orders in the kitchen",
         "closed": "No closed orders"
-      }
+      },
+      "newForShop": "Order for a shop",
+      "shopFilter": "Shop",
+      "allShops": "All shops",
+      "branchFilter": "Branch",
+      "allBranches": "All branches",
+      "filtersUnavailable": "The shop or branch filter list could not be loaded. Reload the page."
     },
     "list": {
       "deliveryOn": "Delivery {date}",
@@ -505,7 +581,8 @@
       "deliveryDate": "Delivery date",
       "window": "Window",
       "items": "Items",
-      "reasonLabel": "Reason:"
+      "reasonLabel": "Reason:",
+      "deliveryContact": "Delivery and contact"
     },
     "diff": {
       "title": "Order was changed",
@@ -541,6 +618,19 @@
       "cancelOrder": "Cancel order",
       "cancelConfirm": "Cancel this order?",
       "seenChange": "I’ve seen the change"
+    },
+    "onBehalf": {
+      "title": "Order on behalf of a shop",
+      "titleFor": "Order for {shop}",
+      "description": "Record an order received by phone or WhatsApp. It appears in the shop’s account and follows the same approval flow.",
+      "chooseShop": "Choose the shop placing the order.",
+      "changeShop": "Change shop",
+      "back": "Orders",
+      "noShops": "No active shops",
+      "addShop": "Add shop",
+      "searchShop": "Search by shop or contact name",
+      "search": "Search",
+      "noMatch": "No shop matches. Try a shorter word."
     }
   },
   "kitchen": {
@@ -560,7 +650,9 @@
     "soundTap": "Tap to enable sound",
     "newOrderToast": "New order #{n}",
     "changedToast": "Order #{n} changed",
-    "cancelledToast": "Order #{n} cancelled"
+    "cancelledToast": "Order #{n} cancelled",
+    "print": "Print prep sheet",
+    "changeDetailsUnavailable": "Change details are unavailable. Refresh before acknowledging."
   },
   "planner": {
     "title": "Production plan",
@@ -573,6 +665,28 @@
     "orders": "Orders",
     "emptyTitle": "Nothing for this day",
     "emptyBody": "Quantities appear here as orders arrive.",
-    "pendingHint": "Quantities awaiting approval are for planning only and hidden from the kitchen until approved."
+    "pendingHint": "Quantities awaiting approval are for planning only and hidden from the kitchen until approved.",
+    "print": "Print"
+  },
+  "dataLoad": {
+    "title": "Could not load data",
+    "body": "We could not verify the current data. Retry before taking any action.",
+    "retry": "Retry"
+  },
+  "listing": {
+    "loadError": "Could not load data",
+    "loadErrorBody": "We could not verify the current data. Retry before taking any action.",
+    "retry": "Retry",
+    "retrying": "Refreshing…",
+    "page": "Page {page} of {pages} · {total} results",
+    "first": "First",
+    "previous": "Previous",
+    "next": "Next",
+    "emptyPage": "There are no results on this page. Return to the first page.",
+    "orderNumber": "Order number",
+    "orderNumberInvalid": "Enter a valid order number, such as 1001.",
+    "clearFilters": "Clear filters",
+    "chooseDate": "Choose a date",
+    "showDate": "Show day"
   }
 }

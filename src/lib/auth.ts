@@ -25,7 +25,9 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
 export async function requireProfile(locale: string): Promise<Profile> {
   const profile = await getCurrentProfile();
   if (!profile || !profile.is_active) {
-    return redirect({ href: { pathname: '/login', query: profile ? { error: 'inactiveAccount' } : {} }, locale });
+    // Keep the error flag even when a valid Auth user has no profile. The middleware
+    // otherwise sends that session from /login back here indefinitely.
+    return redirect({ href: { pathname: '/login', query: { error: 'inactiveAccount' } }, locale });
   }
   return profile;
 }

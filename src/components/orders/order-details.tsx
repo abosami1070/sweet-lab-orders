@@ -1,7 +1,8 @@
 import { getLocale, getTranslations } from 'next-intl/server';
-import { CalendarDays, Clock, MapPin, MessageSquareText, Store } from 'lucide-react';
+import { CalendarDays, Clock, MapPin, MessageSquareText, Phone, Store } from 'lucide-react';
 import { StatusBadge } from '@/components/status-badge';
 import { formatDate, formatNumber, hhmm } from '@/lib/format';
+import { displayPhone } from '@/lib/forms';
 import type { OrderEvent, OrderRow } from '@/lib/orders';
 import type { ProductUnit } from '@/types/app';
 
@@ -48,6 +49,24 @@ export async function OrderSummary({ order, showShop = false }: { order: OrderRo
             <dd className="font-bold">{dateLabel(locale, order.delivery_date)}</dd>
           </div>
         </div>
+        {/* Where and whom to deliver to: branch address and phone, else the shop's contact. */}
+        {(order.branch?.address || order.branch?.phone || order.customer?.phone || order.customer?.contact_name) && (
+          <div className="flex items-start gap-2 sm:col-span-2">
+            <Phone className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" aria-hidden />
+            <div>
+              <dt className="text-ink-muted">{t('deliveryContact')}</dt>
+              <dd className="space-y-0.5">
+                {order.branch?.address && <span className="block font-bold">{order.branch.address}</span>}
+                {order.customer?.contact_name && <span className="block">{order.customer.contact_name}</span>}
+                {(order.branch?.phone || order.customer?.phone) && (
+                  <a href={`tel:+${order.branch?.phone || order.customer?.phone}`} dir="ltr" className="block font-bold text-primary underline-offset-2 hover:underline">
+                    {displayPhone(order.branch?.phone || order.customer?.phone || null)}
+                  </a>
+                )}
+              </dd>
+            </div>
+          </div>
+        )}
         {order.window && (
           <div className="flex items-start gap-2">
             <Clock className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" aria-hidden />
@@ -130,9 +149,12 @@ export async function OrderDiff({ event }: { event: OrderEvent }) {
   for (const [id, item] of a) {
     const old = b.get(id);
     if (!old) rows.push({ key: id, text: t('added', { name: n(item), qty: formatNumber(locale, Number(item.quantity)) }), tone: 'add' });
-    else if (Number(old.quantity) !== Number(item.quantity))
-      rows.push({ key: id, text: t('qtyChanged', { name: n(item), from: formatNumber(locale, Number(old.quantity)), to: formatNumber(locale, Number(item.quantity)) }), tone: 'change' });
-    else if ((old.notes ?? '') !== (item.notes ?? '')) rows.push({ key: id, text: t('itemNoteChanged', { name: n(item) }), tone: 'change' });
+    else {
+      if (Number(old.quantity) !== Number(item.quantity))
+        rows.push({ key: `${id}-quantity`, text: t('qtyChanged', { name: n(item), from: formatNumber(locale, Number(old.quantity)), to: formatNumber(locale, Number(item.quantity)) }), tone: 'change' });
+      if ((old.notes ?? '') !== (item.notes ?? ''))
+        rows.push({ key: `${id}-notes`, text: t('itemNoteChanged', { name: n(item) }), tone: 'change' });
+    }
   }
   for (const [id, item] of b) if (!a.has(id)) rows.push({ key: id, text: t('removed', { name: n(item) }), tone: 'remove' });
   if (before.delivery_date && before.delivery_date !== after.delivery_date)

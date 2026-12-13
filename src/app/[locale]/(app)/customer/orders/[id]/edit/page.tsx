@@ -31,11 +31,12 @@ export default async function EditOrderPage({ params }: { params: Promise<{ id: 
     );
   }
 
-  const data = await getOrderFormData(profile.customer_id!);
+  const data = await getOrderFormData(profile.customer_id!, order.order_items, order.delivery_window_id);
   return (
     <section>
       <PageHeader title={t('titleWithNumber', { n: order.order_number })} description={t('description')} back={back} />
       <OrderForm
+        key={`${order.id}:${order.revision}`}
         data={data}
         mode="edit"
         basePath="/customer/orders"

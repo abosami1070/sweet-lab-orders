@@ -77,21 +77,22 @@ select throws_ok($$ select public.transition_order((select order_id from t_ctx),
 
 -- ---------- 4. المعمل لا يرى الطلب قبل الاعتماد ----------
 set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-000000000004","role":"authenticated"}';
-select is((select count(*) from public.orders), 0::bigint, 'المعمل لا يرى الطلب قبل الاعتماد');
+-- Scoped to this fixture so the test also holds on a database that already has orders.
+select is((select count(*) from public.orders where id = (select order_id from t_ctx)), 0::bigint, 'المعمل لا يرى الطلب قبل الاعتماد');
 
 -- ---------- 5. المشرف يعتمد ----------
 set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated"}';
 select throws_ok($$ select public.transition_order((select order_id from t_ctx), 'rejected') $$,
   'P0001', 'ERR_REASON_REQUIRED', 'الرفض يتطلب سبباً');
-select lives_ok($$ select public.transition_order((select order_id from t_ctx), 'awaiting_kitchen') $$,
+select lives_ok($$ select public.transition_order((select order_id from t_ctx), 'awaiting_kitchen', null, 1) $$,
   'المشرف يعتمد الطلب');
 
 -- ---------- 6. المعمل ----------
 set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-000000000004","role":"authenticated"}';
-select is((select count(*) from public.orders), 1::bigint, 'المعمل يرى الطلب بعد الاعتماد');
+select is((select count(*) from public.orders where id = (select order_id from t_ctx)), 1::bigint, 'المعمل يرى الطلب بعد الاعتماد');
 select throws_ok($$ select public.transition_order((select order_id from t_ctx), 'ready') $$,
   'P0001', 'ERR_TRANSITION_NOT_ALLOWED', 'لا قفز من بانتظار المعمل إلى جاهز');
-select lives_ok($$ select public.transition_order((select order_id from t_ctx), 'acknowledged') $$,
+select lives_ok($$ select public.transition_order((select order_id from t_ctx), 'acknowledged', null, 1) $$,
   'المعمل يؤكد الاستلام');
 
 -- ---------- 7. تعديل طلب معتمد ينبّه المعمل ----------

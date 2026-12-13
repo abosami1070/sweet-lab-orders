@@ -6,7 +6,7 @@ import { KeyRound, Save, UserPlus, UserRound } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import { createUser, resetUserPassword, updateUser } from '@/lib/actions/users';
 import { describe, Field, FormAlert, SubmitButton, Toggle, useServerForm } from '@/components/ui/form-bits';
-import { PasswordReveal } from './password-reveal';
+import { SetupLinkReveal } from './password-reveal';
 import type { AppRole } from '@/types/app';
 
 export type ShopOption = { id: string; name_ar: string; name_en: string; is_active: boolean };
@@ -82,11 +82,11 @@ function CreateUserInner({
   const [role, setRole] = useState<AppRole>('customer');
   const { state, pending, formRef, onSubmit, err } = useServerForm(createUser);
 
-  if (state.status === 'ok' && state.data?.password) {
+  if (state.status === 'ok' && state.data?.userId) {
     const d = state.data;
     return (
       <div className="space-y-4">
-        <PasswordReveal email={d.email} password={d.password} name={d.name} phone={d.phone || undefined} />
+        {d.setupLink ? <SetupLinkReveal email={d.email} setupLink={d.setupLink} name={d.name} /> : <p role="alert" className="card p-4 text-danger">{t('createdWithoutLink')}</p>}
         <div className="flex flex-wrap gap-2">
           <Link href={`/admin/users/${d.userId}`} className="btn-ghost">
             <UserRound className="h-4 w-4" aria-hidden />
@@ -162,12 +162,12 @@ export function EditUserForm({ user, roles, shops, isSelf }: { user: EditableUse
 }
 
 // ---------- إعادة تعيين كلمة المرور ----------
-export function ResetPassword({ userId, email, name, phone }: { userId: string; email: string; name: string; phone?: string }) {
+export function ResetPassword({ userId, email, name }: { userId: string; email: string; name: string; phone?: string }) {
   const t = useTranslations('admin.users');
   const { state, pending, onSubmit } = useServerForm(resetUserPassword, { confirm: t('resetConfirm') });
 
-  if (state.status === 'ok' && state.data?.password) {
-    return <PasswordReveal email={email} password={state.data.password} name={name} phone={phone} />;
+  if (state.status === 'ok' && state.data?.setupLink) {
+    return <SetupLinkReveal email={email} setupLink={state.data.setupLink} name={name} />;
   }
   return (
     <form onSubmit={onSubmit} className="card space-y-3 p-5">
